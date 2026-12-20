@@ -66,6 +66,21 @@ jobs:
       - name: Build crosvm
         run: |
           cd ~/crosvm_build
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import re
+          bp = Path("external/boringssl/Android.bp")
+          src = bp.read_text()
+          start = src.index('name: "libcrypto_static"')
+          end = src.index("\n}", start)
+          block = src[start:end]
+          line = 'visibility: ["//external/crosvm/third_party/libdatachannel",'
+          if 'visibility:' in block:
+              block = re.sub(r'visibility:\s*\[', lambda m: line, block, count=1)
+          else:
+              block += "\n    " + line + "],"
+          bp.write_text(src[:start] + block + src[end:])
+          PYCODE
           source build/envsetup.sh
           lunch aosp_arm64 trunk_staging eng
           df -h .
