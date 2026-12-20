@@ -78,6 +78,16 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           import re
+          # The synced Android rand uses TryRngCore for OsRng. Keep both seeds fallible.
+          fdt = Path("external/crosvm/aarch64/src/fdt.rs")
+          code = fdt.read_text()
+          assert code.count("rng.fill_bytes(") == 2 and "use rand::RngCore;" in code
+          code = code.replace("use rand::RngCore;", "use rand::TryRngCore;")
+          for seed in ("kaslr_seed_bytes", "rng_seed_bytes"):
+              call = f"rng.fill_bytes(&mut {seed});"
+              assert call in code
+              code = code.replace(call, f"rng.try_fill_bytes(&mut {seed}).map_err(|_| Error::PropertyValueInvalid)?;")
+          fdt.write_text(code)
           # Windows profile uses simplefb. AOSP virtio-media lacks the fork's camera/codec API.
           for name in ("Android.bp", "devices/Android.bp", "crosvm_device_only/Android.bp"):
               path = Path("external/crosvm") / name
