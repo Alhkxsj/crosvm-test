@@ -63,6 +63,15 @@ jobs:
           aarch64-linux-gnu-objcopy -O binary ../out/shim/shim.elf ../out/shim/shim.bin
           cp ../out/shim/shim.bin ../hypervisor/src/gunyah/shim.bin
 
+      - name: Reserve extra swap for Soong graph generation
+        run: |
+          free -h
+          sudo fallocate -l 12G /mnt/soong.swap
+          sudo chmod 600 /mnt/soong.swap
+          sudo mkswap /mnt/soong.swap
+          sudo swapon /mnt/soong.swap
+          free -h
+          df -h . /mnt
       - name: Build crosvm
         run: |
           cd ~/crosvm_build
@@ -89,6 +98,7 @@ jobs:
           source build/envsetup.sh
           lunch aosp_arm64 trunk_staging eng
           df -h .
+          export GOMEMLIMIT=10GiB GOMAXPROCS=2
           ALLOW_MISSING_DEPENDENCIES=true TARGET_BUILD_UNBUNDLED=true m crosvm_device_only -j2
 
       - name: Collect crosvm
