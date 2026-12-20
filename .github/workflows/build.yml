@@ -2,29 +2,36 @@ name: Build crosvm
 
 on:
   workflow_dispatch:
+  push:
+    branches: [dev/gzvm-droidvm-20261219]
+
+permissions:
+  contents: read
 
 jobs:
   build-crosvm:
-    runs-on: self-hosted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
-      - name: Checkout meta repo
-        uses: actions/checkout@v4
-
-      - name: Repo init
+      - name: Prepare disposable Android builder
         run: |
-          cd ~
-          if ! [ -d "crosvm_build" ]; then
-            mkdir -p crosvm_build
-            cd crosvm_build
-            git config --global url.https://mirrors.tuna.tsinghua.edu.cn/git/AOSP/.insteadof https://android.googlesource.com
-            repo init -u https://github.com/Droid-VM/crosvm-minimal-manifest.git \
-              -b droidvm -m crosvm-minimal.xml --depth 1
-           fi
-
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y binutils-aarch64-linux-gnu libncurses-dev libxml2-utils xsltproc zip flex bison
+          rustup target add aarch64-unknown-none-softfloat
+          mkdir -p ~/bin ~/crosvm_build
+          curl -fLsS https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod +x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          git config --global user.name 'Android builder'
+          git config --global user.email 'builder@users.noreply.github.com'
+          cd ~/crosvm_build
+          ~/bin/repo init -u https://github.com/Droid-VM/crosvm-minimal-manifest.git -b droidvm -m crosvm-minimal.xml --depth 1 --no-clone-bundle
+          df -h .
       - name: Repo sync
         run: |
           cd ~/crosvm_build
-          repo sync -c --no-tags -j4
+          repo sync --retry-fetches=3 --no-clone-bundle -c --no-tags -j4
 
       - name: Checkout Droid-VM forks
         run: |
@@ -40,7 +47,9 @@ jobs:
                 url="https://github.com/Droid-VM/$name.git"
               fi
               git -C "$dir" remote add droidvm "$url" 2>/dev/null || true
-              git -C "$dir" fetch -q droidvm droidvm
+              ref=droidvm
+              if [ "$name" = crosvm ]; then ref=396c0e8b99b28cda0e1f942cf782938c6fcec7cb; fi
+              git -C "$dir" fetch --depth=1 droidvm "$ref"
               git -C "$dir" checkout -q -B droidvm FETCH_HEAD
             fi
           done
@@ -59,6 +68,7 @@ jobs:
           cd ~/crosvm_build
           source build/envsetup.sh
           lunch aosp_arm64 trunk_staging eng
+          df -h .
           ALLOW_MISSING_DEPENDENCIES=true TARGET_BUILD_UNBUNDLED=true m crosvm_device_only -j2
 
       - name: Collect crosvm
@@ -70,6 +80,7 @@ jobs:
           [ -n "$BIN" ] || { echo "ERROR: crosvm not found"; exit 1; }
           cp -f "$BIN" crosvm_out/crosvm
 
+          git -C external/crosvm rev-parse HEAD > crosvm_out/source.txt
           RE=$(find prebuilts/clang/host/linux-x86 -name llvm-readelf 2>/dev/null | head -1)
           SKIP="libc.so libdl.so libm.so"
           needed() { "$RE" -d "$1" 2>/dev/null | awk -F'[][]' '/NEEDED/{print $2}'; }
