@@ -79,6 +79,11 @@ jobs:
               block = re.sub(r'visibility:\s*\[', lambda m: line, block, count=1)
           else:
               block += "\n    " + line + "],"
+          # The synced Virtualization APEX also links libdatachannel.
+          if 'apex_available:' in block:
+              block = re.sub(r'apex_available:\s*\[', lambda m: m[0] + '"com.android.virt",', block, count=1)
+          else:
+              block += '\n    apex_available: ["//apex_available:platform", "com.android.virt"],'
           bp.write_text(src[:start] + block + src[end:])
           PYCODE
           source build/envsetup.sh
