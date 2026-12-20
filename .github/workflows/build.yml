@@ -78,6 +78,12 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           import re
+          # Windows profile uses simplefb. AOSP virtio-media lacks the fork's camera/codec API.
+          for name in ("Android.bp", "devices/Android.bp"):
+              path = Path("external/crosvm") / name
+              src = path.read_text()
+              assert '"media",' in src
+              path.write_text(re.sub(r'(?m)^[ \t]*"(media|virtio-media|libvirtio_media)",[ \t]*$', '', src))
           bp = Path("external/boringssl/Android.bp")
           src = bp.read_text()
           start = src.index('name: "libcrypto_static"')
@@ -106,16 +112,16 @@ jobs:
           cd ~/crosvm_build
           mkdir -p crosvm_out
           BIN=$(find out/soong/.intermediates/external/crosvm/crosvm_device_only/crosvm_device_only_bin \
-                -name crosvm 2>/dev/null | grep -v unstripped | head -1)
+                -name crosvm 2>/dev/null | grep -v unstripped | sed -n 1p)
           [ -n "$BIN" ] || { echo "ERROR: crosvm not found"; exit 1; }
           cp -f "$BIN" crosvm_out/crosvm
 
           git -C external/crosvm rev-parse HEAD > crosvm_out/source.txt
-          RE=$(find prebuilts/clang/host/linux-x86 -name llvm-readelf 2>/dev/null | head -1)
+          RE=$(find prebuilts/clang/host/linux-x86 -name llvm-readelf 2>/dev/null | sed -n 1p)
           SKIP="libc.so libdl.so libm.so"
           needed() { "$RE" -d "$1" 2>/dev/null | awk -F'[][]' '/NEEDED/{print $2}'; }
           findso() { find out/soong/.intermediates -path "*android_arm64*_shared*" -name "$1" 2>/dev/null \
-                     | grep -v unstripped | head -1; }
+                     | grep -v unstripped | sed -n 1p; }
           declare -A seen
           queue=$(needed "$BIN")
           while [ -n "$queue" ]; do
