@@ -48,7 +48,7 @@ jobs:
               fi
               git -C "$dir" remote add droidvm "$url" 2>/dev/null || true
               ref=droidvm
-              if [ "$name" = crosvm ]; then ref=396c0e8b99b28cda0e1f942cf782938c6fcec7cb; fi
+              if [ "$name" = crosvm ]; then ref=013a933564bf12409c6e567b9d6ddf4f605104ed; fi
               git -C "$dir" fetch --depth=1 droidvm "$ref"
               git -C "$dir" checkout -q -B droidvm FETCH_HEAD
             fi
