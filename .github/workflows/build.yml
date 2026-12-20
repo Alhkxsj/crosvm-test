@@ -79,7 +79,7 @@ jobs:
           from pathlib import Path
           import re
           # Windows profile uses simplefb. AOSP virtio-media lacks the fork's camera/codec API.
-          for name in ("Android.bp", "devices/Android.bp"):
+          for name in ("Android.bp", "devices/Android.bp", "crosvm_device_only/Android.bp"):
               path = Path("external/crosvm") / name
               src = path.read_text()
               assert '"media",' in src
